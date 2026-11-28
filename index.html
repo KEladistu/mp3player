@@ -279,12 +279,7 @@ for (let k = 0; k < 48; k++) {
 }
 cds.castShadow = cds.receiveShadow = true; shelf.add(cds);
 
-// plant + rug
-const pot = add(new THREE.CylinderGeometry(0.25, 0.2, 0.45, 20), M('#d9876a'), -3.4, 0.22, -1.6);
-for (let i = 0; i < 9; i++) {
-  const leaf = add(new THREE.SphereGeometry(0.22, 10, 8), M('#5f8f5a'), -3.4 + Math.sin(i) * 0.2, 0.65 + i * 0.09, -1.6 + Math.cos(i * 2) * 0.2);
-  leaf.scale.set(1, 0.6, 1);
-}
+// rug
 add(new THREE.CylinderGeometry(2, 2, 0.02, 48), M('#e7c1c6'), 0, 0.01, 1.4);
 
 // candle with flickering light
@@ -406,8 +401,8 @@ const coverMat = M('#c45d82', { roughness: 0.8 }), pageMat = M('#fffaf2', { roug
 });
 
 // framed studio portrait on the back wall, left of the window
-const portrait = new THREE.Group(); portrait.position.set(-3.0, 3.1, -2.47); scene.add(portrait);
-const PW = 1.0, PH = PW * 2049 / 1464;
+const portrait = new THREE.Group(); portrait.position.set(-2.6, 2.15, -2.47); scene.add(portrait);
+const PW = 0.8, PH = PW * 2049 / 1464;
 add(new THREE.BoxGeometry(PW + 0.36, PH + 0.36, 0.06), M('#6e4b33', { roughness: 0.5 }), 0, 0, 0, portrait);  // wood frame
 add(new THREE.BoxGeometry(PW + 0.22, PH + 0.22, 0.065), M('#fffaf3'), 0, 0, 0.005, portrait);                // white mat
 {
@@ -416,7 +411,7 @@ add(new THREE.BoxGeometry(PW + 0.22, PH + 0.22, 0.065), M('#fffaf3'), 0, 0, 0.00
   pic.position.z = 0.04; portrait.add(pic);
 }
 const picLight = new THREE.SpotLight('#ffe7c4', 6, 4, 0.6, 0.6);
-picLight.position.set(-3.0, 5.0, -1.4); picLight.target = portrait; scene.add(picLight);
+picLight.position.set(-2.6, 4.0, -1.2); picLight.target = portrait; scene.add(picLight);
 
 // envelope with a heart seal, front-right of the turntable; tap it to open the letter
 const envCanvas = document.createElement('canvas'); envCanvas.width = 256; envCanvas.height = 180;
