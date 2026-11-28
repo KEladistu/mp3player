@@ -401,7 +401,7 @@ const coverMat = M('#c45d82', { roughness: 0.8 }), pageMat = M('#fffaf2', { roug
 });
 
 // framed studio portrait on the back wall, left of the window
-const portrait = new THREE.Group(); portrait.position.set(-2.6, 2.15, -2.47); scene.add(portrait);
+const portrait = new THREE.Group(); portrait.position.set(-2.9, 2.15, -2.47); scene.add(portrait);
 const PW = 0.8, PH = PW * 2049 / 1464;
 add(new THREE.BoxGeometry(PW + 0.36, PH + 0.36, 0.06), M('#6e4b33', { roughness: 0.5 }), 0, 0, 0, portrait);  // wood frame
 add(new THREE.BoxGeometry(PW + 0.22, PH + 0.22, 0.065), M('#fffaf3'), 0, 0, 0.005, portrait);                // white mat
@@ -411,7 +411,7 @@ add(new THREE.BoxGeometry(PW + 0.22, PH + 0.22, 0.065), M('#fffaf3'), 0, 0, 0.00
   pic.position.z = 0.04; portrait.add(pic);
 }
 const picLight = new THREE.SpotLight('#ffe7c4', 6, 4, 0.6, 0.6);
-picLight.position.set(-2.6, 4.0, -1.2); picLight.target = portrait; scene.add(picLight);
+picLight.position.set(-2.9, 4.0, -1.2); picLight.target = portrait; scene.add(picLight);
 
 // envelope with a heart seal, front-right of the turntable; tap it to open the letter
 const envCanvas = document.createElement('canvas'); envCanvas.width = 256; envCanvas.height = 180;
