@@ -204,7 +204,7 @@ const SONGS = [
 // ---------- SCENE ----------
 // phones get a lighter render: lower resolution and smaller shadow maps
 const isPhone = matchMedia('(pointer: coarse)').matches || innerWidth < 700;
-const renderer = new THREE.WebGLRenderer({ antialias: !isPhone, powerPreference: 'high-performance' });
+const renderer = new THREE.WebGLRenderer({ antialias: !isPhone, powerPreference: 'low-power' });
 renderer.setPixelRatio(Math.min(devicePixelRatio, isPhone ? 1.5 : 2));
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
@@ -595,11 +595,21 @@ document.fonts.ready.then(() => showSong(current));
 
 // ---------- LOOP ----------
 const clock = new THREE.Clock();
-let spin = 0, noteTimer = 0, skip = false;
-function animate() {
+let spin = 0, noteTimer = 0, lastFrame = 0, lastInput = performance.now();
+// any interaction wakes the scene back up to full speed
+for (const ev of ['pointerdown', 'pointermove', 'wheel', 'keydown', 'touchstart'])
+  addEventListener(ev, () => lastInput = performance.now(), { passive: true });
+// if the graphics driver resets (sleep, low memory), recover instead of freezing
+renderer.domElement.addEventListener('webglcontextlost', e => e.preventDefault());
+renderer.domElement.addEventListener('webglcontextrestored', () => location.reload());
+
+function animate(now) {
   requestAnimationFrame(animate);
-  if (isPhone && (skip = !skip)) return;
   if (document.hidden) return;
+  // capped frame rate: 30fps when active (also on 120/144Hz screens), ~8fps when left idle
+  const idle = !playing && swapT >= 1 && !letterEl.classList.contains('open') && now - lastInput > 15000;
+  if (now - lastFrame < (idle ? 125 : 33)) return;
+  lastFrame = now;
   const dt = Math.min(clock.getDelta(), 0.08), t = clock.elapsedTime;
 
   // platter speeds up / slows down smoothly (33⅓ rpm ≈ 3.5 rad/s)
@@ -621,7 +631,7 @@ function animate() {
   }
 
   // notes
-  if (playing && (noteTimer += dt) > 0.6) { noteTimer = 0; spawnNote(); }
+  if (playing && (noteTimer += dt) > 0.6 && notes.length < 8) { noteTimer = 0; spawnNote(); }
   for (let i = notes.length - 1; i >= 0; i--) {
     const n = notes[i]; n.userData.life += dt;
     n.position.y += dt * 0.25; n.position.x += Math.sin(t * 2 + i) * dt * 0.1 + n.userData.drift * dt;
@@ -638,7 +648,7 @@ function animate() {
   controls.update();
   renderer.render(scene, camera);
 }
-animate();
+requestAnimationFrame(animate);
 
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
