@@ -74,6 +74,37 @@
     #controls button:hover { transform: scale(1.06); }
   }
 
+  /* the letter */
+  #letter {
+    position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; padding: 16px;
+    background: rgba(42,31,28,.55); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+    opacity: 0; pointer-events: none; transition: opacity .4s;
+  }
+  #letter.open { opacity: 1; pointer-events: auto; }
+  #paper {
+    position: relative; width: min(460px, 100%); max-height: 88vh; overflow-y: auto;
+    background: #fffaf2 repeating-linear-gradient(transparent 0 33px, rgba(196,93,130,.12) 33px 34px);
+    border-radius: 6px; padding: 40px 32px 32px; box-shadow: 0 20px 60px rgba(0,0,0,.35);
+    font-family: 'Caveat', cursive; color: #4a3a3f; font-size: 23px; line-height: 34px;
+    transform: translateY(30px) rotate(-1.5deg) scale(.95); transition: transform .5s cubic-bezier(.2,.9,.3,1.2);
+  }
+  #letter.open #paper { transform: none; }
+  #paper h2 { font-size: 36px; color: #c45d82; font-weight: 700; margin-bottom: 18px; line-height: 1.1; }
+  #paper p { margin-bottom: 34px; }
+  #paper .sign { text-align: right; color: #c45d82; font-size: 28px; margin: 0; }
+  #closeLetter {
+    position: absolute; top: 10px; right: 10px; width: 44px; height: 44px; border: none; border-radius: 50%;
+    background: rgba(244,167,192,.35); color: #c45d82; font-size: 22px; cursor: pointer;
+  }
+  #letterHint {
+    position: fixed; left: 20px; bottom: 20px; z-index: 5; border: none; cursor: pointer;
+    background: var(--glass); color: #c45d82; font: 600 14px 'Quicksand', sans-serif;
+    padding: 12px 18px; border-radius: 24px; box-shadow: 0 4px 16px rgba(0,0,0,.15);
+    animation: nudge 2.4s ease-in-out infinite;
+  }
+  @keyframes nudge { 50% { transform: translateY(-4px); } }
+  @media (prefers-reduced-motion: reduce) { #letterHint { animation: none; } }
+
   /* phones: bottom sheet. Player controls always within thumb reach; song list slides open */
   @media (max-width: 700px) {
     #panel {
@@ -91,6 +122,8 @@
     #controls button { width: 54px; height: 54px; font-size: 20px; }
     #controls button#play { width: 72px; height: 72px; font-size: 28px; }
     #vol, #hint { display: none; }  /* phones use their own volume buttons */
+    #letterHint { left: auto; right: 12px; bottom: auto; top: calc(12px + env(safe-area-inset-top)); }
+    #paper { padding: 36px 22px 26px; font-size: 21px; }
     #lyric { top: 7%; font-size: 30px; white-space: normal; width: 90vw; text-align: center; }
   }
 </style>
@@ -115,6 +148,27 @@
   </div>
   <input id="vol" type="range" min="0" max="1" step="0.01" value="0.8">
   <div id="hint">drag to look around</div>
+</div>
+
+<button id="letterHint">💌 a letter for you</button>
+<div id="letter" role="dialog" aria-modal="true" aria-label="A letter for you">
+  <div id="paper">
+    <button id="closeLetter" aria-label="Close letter">✕</button>
+    <h2>To my asawa, Jony ♡</h2>
+    <p>My asawa Jony, so pretty and bright,<br>
+    together with Kenneth, a mess, but just right.<br>
+    Always singing, always bonding,<br>
+    always together, always smiling.</p>
+    <p>I know long distance is hard, and I know you've been sad,<br>
+    but I promise to be the best boyfriend you've ever had.<br>
+    I'll bring back the spark and the love you once admired;<br>
+    being with you again is all I've ever desired.</p>
+    <p>I'm really sorry for everything.<br>
+    I promise to change, and one day, give you a ring.<br>
+    We can rebuild this, a little more every day,<br>
+    and the day will come when you'll finally stay.</p>
+    <p class="sign">Love always,<br>Kenneth</p>
+  </div>
 </div>
 
 <audio id="audio" preload="metadata"></audio>
@@ -364,6 +418,46 @@ add(new THREE.BoxGeometry(PW + 0.22, PH + 0.22, 0.065), M('#fffaf3'), 0, 0, 0.00
 const picLight = new THREE.SpotLight('#ffe7c4', 6, 4, 0.6, 0.6);
 picLight.position.set(-3.0, 5.0, -1.4); picLight.target = portrait; scene.add(picLight);
 
+// envelope with a heart seal, front-right of the turntable; tap it to open the letter
+const envCanvas = document.createElement('canvas'); envCanvas.width = 256; envCanvas.height = 180;
+{
+  const x = envCanvas.getContext('2d');
+  x.fillStyle = '#fdf1ec'; x.fillRect(0, 0, 256, 180);
+  x.strokeStyle = 'rgba(196,93,130,.35)'; x.lineWidth = 3;
+  x.beginPath(); x.moveTo(0, 0); x.lineTo(128, 100); x.lineTo(256, 0); x.stroke();          // flap
+  x.beginPath(); x.moveTo(0, 180); x.lineTo(100, 90); x.moveTo(256, 180); x.lineTo(156, 90); x.stroke();
+  x.fillStyle = '#d94f7a'; x.font = '54px serif'; x.textAlign = 'center'; x.fillText('♥', 128, 122); // wax seal
+}
+const envTex = new THREE.CanvasTexture(envCanvas); envTex.colorSpace = THREE.SRGBColorSpace;
+const envMat = M('#fdf1ec');
+const envelope = add(new THREE.BoxGeometry(0.34, 0.012, 0.24),
+  [envMat, envMat, new THREE.MeshStandardMaterial({ map: envTex, roughness: 0.8 }), envMat, envMat, envMat], 1.05, 0.95, 0.22);
+envelope.rotation.y = -0.25;
+// little heart floating above it so she knows it's there
+const heartC = document.createElement('canvas'); heartC.width = heartC.height = 64;
+{ const x = heartC.getContext('2d'); x.fillStyle = '#ff6f9c'; x.font = '52px serif'; x.textAlign = 'center'; x.fillText('♥', 32, 50); }
+const heart = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(heartC), transparent: true, depthWrite: false }));
+heart.scale.setScalar(0.1); heart.position.set(1.05, 1.15, 0.22); scene.add(heart);
+
+const letterEl = document.getElementById('letter');
+const openLetter = () => { letterEl.classList.add('open'); document.getElementById('letterHint').hidden = true; };
+const closeLetter = () => letterEl.classList.remove('open');
+document.getElementById('letterHint').onclick = openLetter;
+document.getElementById('closeLetter').onclick = closeLetter;
+letterEl.onclick = e => { if (e.target === letterEl) closeLetter(); };
+addEventListener('keydown', e => { if (e.key === 'Escape') closeLetter(); });
+
+// tap (not drag) on the envelope or heart opens it
+const ray = new THREE.Raycaster(), tapPt = new THREE.Vector2();
+let downAt = null;
+renderer.domElement.addEventListener('pointerdown', e => downAt = [e.clientX, e.clientY]);
+renderer.domElement.addEventListener('pointerup', e => {
+  if (!downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 8) return;
+  tapPt.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
+  ray.setFromCamera(tapPt, camera);
+  if (ray.intersectObjects([envelope, heart]).length) openLetter();
+});
+
 // floating music notes while playing
 const notes = [];
 const noteTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64;
@@ -483,7 +577,7 @@ bar.onpointerdown = e => { seeking = true; bar.setPointerCapture(e.pointerId); s
 bar.onpointermove = e => { if (seeking) seekTo(e); };
 bar.onpointerup = e => { if (seeking && audio.duration) audio.currentTime = seekTo(e) * audio.duration; seeking = false; };
 
-addEventListener('keydown', e => { if (e.code === 'Space') { e.preventDefault(); togglePlay(); } });
+addEventListener('keydown', e => { if (e.code === 'Space' && !letterEl.classList.contains('open')) { e.preventDefault(); togglePlay(); } });
 
 // lock screen / notification controls on phones
 function updateMediaSession() {
@@ -541,6 +635,7 @@ function animate() {
   candle.intensity = 1.1 + Math.sin(t * 13) * 0.15 + Math.random() * 0.15;
   flame.scale.x = 1 + Math.sin(t * 17) * 0.15;
   disco.rotation.y += dt * 0.5;
+  heart.position.y = 1.15 + Math.sin(t * 2) * 0.03;
   dust.rotation.y += dt * 0.02; dust.position.y = Math.sin(t * 0.3) * 0.05;
 
   controls.update();
