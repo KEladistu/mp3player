@@ -1,0 +1,564 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Our Little Loft</title>
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Quicksand:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root { --pink:#f4a7c0; --ink:#4a3a3f; --glass:rgba(255,248,245,.72); }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; overflow: hidden; background: #2a1f1c; font-family: 'Quicksand', sans-serif; color: var(--ink); }
+  canvas { display: block; }
+
+  #lyric {
+    position: fixed; top: 16%; left: 50%; transform: translateX(-50%);
+    font-family: 'Caveat', cursive; font-size: clamp(32px, 6vw, 64px); color: #fff;
+    text-shadow: 0 2px 18px rgba(0,0,0,.35); pointer-events: none; white-space: nowrap;
+    transition: opacity .8s;
+  }
+
+  #panel {
+    position: fixed; right: 20px; top: 20px; bottom: 20px; width: 310px;
+    background: var(--glass); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    border-radius: 22px; padding: 20px; display: flex; flex-direction: column; gap: 14px;
+    box-shadow: 0 10px 40px rgba(0,0,0,.25);
+  }
+  button, li, #bar { -webkit-tap-highlight-color: transparent; touch-action: manipulation; user-select: none; }
+  #head { display: flex; align-items: center; justify-content: space-between; }
+  #panel h1 { font-family: 'Caveat', cursive; font-size: 34px; color: #c45d82; line-height: 1; }
+  #panel h1 small { display:block; font-family:'Quicksand'; font-size: 12px; color:#8a6f76; margin-top:4px; }
+  #toggleList { display: none; }
+  #list { list-style: none; overflow-y: auto; flex: 1; display: flex; flex-direction: column; gap: 4px;
+          overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+  #list li {
+    display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 8px 12px; border-radius: 14px;
+    cursor: pointer; transition: background .2s, transform .15s;
+  }
+  #list li:active { transform: scale(.97); background: rgba(244,167,192,.35); }
+  #list li.active { background: rgba(244,167,192,.5); }
+  #list li.missing { opacity: .4; }
+  #list li.missing .meta span::after { content: ' · not added yet'; }
+  .eq { margin-left: auto; display: none; gap: 2px; align-items: flex-end; height: 16px; }
+  .eq i { width: 3px; background: #c45d82; border-radius: 2px; animation: eq .9s ease-in-out infinite; }
+  .eq i:nth-child(2) { animation-delay: -.3s; } .eq i:nth-child(3) { animation-delay: -.6s; }
+  @keyframes eq { 0%,100% { height: 4px } 50% { height: 16px } }
+  body.playing #list li.active .eq { display: flex; }
+  .dot { width: 30px; height: 30px; border-radius: 50%; flex: none; position: relative;
+         box-shadow: inset 0 0 0 2px rgba(0,0,0,.15); }
+  .dot::after { content:''; position:absolute; inset:10px; background:#222; border-radius:50%; }
+  .meta { min-width: 0; } .meta b, .meta span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .meta b { display:block; font-size: 15px; } .meta span { display:block; font-size: 12px; color:#8a6f76; }
+
+  #now { text-align: center; }
+  #now b { font-size: 16px; display:block; } #now span { font-size: 12px; color:#8a6f76; }
+  /* tall invisible hit area around a thin bar so it is easy to tap/drag with a thumb */
+  #bar { position: relative; height: 24px; cursor: pointer; touch-action: none; }
+  #bar::before { content:''; position:absolute; left:0; right:0; top:10px; height:5px; background: rgba(0,0,0,.1); border-radius:3px; }
+  #fill { position:absolute; left:0; top:10px; height:5px; width:0; background: var(--pink); border-radius:3px; }
+  #times { display:flex; justify-content:space-between; font-size: 11px; color:#9a7f86; margin-top:-4px; }
+  #controls { display: flex; justify-content: center; align-items: center; gap: 14px; }
+  #controls button {
+    border: none; background: #fff; width: 50px; height: 50px; border-radius: 50%;
+    font-size: 18px; cursor: pointer; color: #c45d82; box-shadow: 0 3px 10px rgba(0,0,0,.12);
+    display: grid; place-items: center; transition: transform .12s;
+  }
+  #controls button:active { transform: scale(.9); }
+  #controls button#play { width: 64px; height: 64px; background: var(--pink); color: #fff; font-size: 24px; }
+  #controls button#shuffle { opacity: .45; font-size: 16px; }
+  #controls button#shuffle.on { opacity: 1; background: var(--pink); color: #fff; }
+  #vol { width: 100%; accent-color: var(--pink); }
+  #hint { font-size: 11px; color: #9a7f86; text-align: center; }
+  @media (hover: hover) {
+    #list li:hover { background: rgba(244,167,192,.25); }
+    #controls button:hover { transform: scale(1.06); }
+  }
+
+  /* phones: bottom sheet. Player controls always within thumb reach; song list slides open */
+  @media (max-width: 700px) {
+    #panel {
+      left: 0; right: 0; bottom: 0; top: auto; width: auto; border-radius: 24px 24px 0 0;
+      padding: 14px 16px calc(14px + env(safe-area-inset-bottom)); gap: 10px; max-height: 88vh;
+    }
+    #panel h1 { font-size: 26px; } #panel h1 small { display: none; }
+    #toggleList {
+      display: block; border: none; background: rgba(244,167,192,.35); color: #c45d82;
+      font: 600 14px 'Quicksand'; padding: 10px 16px; border-radius: 20px; min-height: 44px;
+    }
+    #list { order: 5; max-height: 0; transition: max-height .35s ease; flex: none; }
+    #panel.open #list { max-height: 50vh; }
+    #controls { gap: 18px; }
+    #controls button { width: 54px; height: 54px; font-size: 20px; }
+    #controls button#play { width: 72px; height: 72px; font-size: 28px; }
+    #vol, #hint { display: none; }  /* phones use their own volume buttons */
+    #lyric { top: 7%; font-size: 30px; white-space: normal; width: 90vw; text-align: center; }
+  }
+</style>
+</head>
+<body>
+<div id="lyric"></div>
+
+<div id="panel">
+  <div id="head">
+    <h1>for you ♡<small>pick a song, I'll put the record on</small></h1>
+    <button id="toggleList">songs ▴</button>
+  </div>
+  <ul id="list"></ul>
+  <div id="now"><b id="nowTitle">—</b><span id="nowArtist">nothing playing yet</span>
+    <div id="bar"><div id="fill"></div></div>
+    <div id="times"><span id="tCur">0:00</span><span id="tDur">0:00</span></div></div>
+  <div id="controls">
+    <button id="shuffle" title="Shuffle">🔀</button>
+    <button id="prev" title="Previous">⏮</button>
+    <button id="play" title="Play / Pause">▶</button>
+    <button id="next" title="Next">⏭</button>
+  </div>
+  <input id="vol" type="range" min="0" max="1" step="0.01" value="0.8">
+  <div id="hint">drag to look around</div>
+</div>
+
+<audio id="audio" preload="metadata"></audio>
+
+<script src="photos/us.js"></script>
+<script src="photos/studio.js"></script>
+<script type="importmap">
+{ "imports": {
+  "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+} }
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+
+// ---------- SONGS ----------
+// Put the mp3 files in the "songs" folder with these exact file names.
+const SONGS = [
+  { title: 'Tenerife Sea',     artist: 'Ed Sheeran',     file: 'songs/tenerife-sea.mp3',     color: '#7fb8d6', line: 'all that I am, all that I ever was' },
+  { title: 'stupid song',      artist: 'Olivia Rodrigo', file: 'songs/stupid-song.mp3',      color: '#f7b6d2', line: 'this one’s for you ♡' },
+  { title: 'Stranger',         artist: 'Secondhand Serenade', file: 'songs/stranger.mp3',     color: '#a3b8e8', line: 'this one’s for you ♡' },
+  { title: 'drop dead',        artist: 'Olivia Rodrigo', file: 'songs/drop-dead.mp3',        color: '#e86a8a', line: 'this one’s for you ♡' },
+  { title: 'white xmas',       artist: 'Sabrina Carpenter', file: 'songs/white-christmas.mp3', color: '#f5f5f7', line: 'this one’s for you ♡' },
+  { title: 'Christmas Makes Me Cry', artist: 'Sabrina Carpenter', file: 'songs/christmas-makes-me-cry.mp3', color: '#b8d8c8', line: 'this one’s for you ♡' },
+  { title: 'less',             artist: 'Olivia Rodrigo', file: 'songs/less.mp3',             color: '#d9b8f0', line: 'this one’s for you ♡' },
+  { title: 'drivers license',  artist: 'Olivia Rodrigo', file: 'songs/drivers-license.mp3',  color: '#c9a7e8', line: 'and I just can’t imagine how you could be so okay' },
+  { title: 'vampire',          artist: 'Olivia Rodrigo', file: 'songs/vampire.mp3',          color: '#b03a48', line: 'went for me and not her' },
+  { title: 'good 4 u',         artist: 'Olivia Rodrigo', file: 'songs/good-4-u.mp3',         color: '#f4a7c0', line: 'well good for you' },
+  { title: 'deja vu',          artist: 'Olivia Rodrigo', file: 'songs/deja-vu.mp3',          color: '#f7d488', line: 'strawberry ice cream in Malibu' },
+  { title: 'traitor',          artist: 'Olivia Rodrigo', file: 'songs/traitor.mp3',          color: '#9bc9a8', line: 'guess you didn’t cheat, but you’re still a traitor' },
+  { title: 'favorite crime',   artist: 'Olivia Rodrigo', file: 'songs/favorite-crime.mp3',   color: '#e8b4b8', line: 'you used me as an alibi' },
+  { title: 'lacy',             artist: 'Olivia Rodrigo', file: 'songs/lacy.mp3',             color: '#f2dfe6', line: 'lacy, oh lacy' },
+  { title: 'so american',      artist: 'Olivia Rodrigo', file: 'songs/so-american.mp3',      color: '#ff8fab', line: 'I’m so in love, so in love' },
+];
+
+// ---------- SCENE ----------
+// phones get a lighter render: lower resolution and smaller shadow maps
+const isPhone = matchMedia('(pointer: coarse)').matches || innerWidth < 700;
+const renderer = new THREE.WebGLRenderer({ antialias: !isPhone, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(devicePixelRatio, isPhone ? 1.5 : 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.1;
+document.body.prepend(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color('#e9cdb5');
+scene.fog = new THREE.Fog('#e9cdb5', 14, 30);
+
+const camera = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, 0.1, 100);
+camera.position.set(1.6, 2.4, 3.2);
+if (isPhone) camera.position.set(0.9, 2.9, 4.4);   // pull back so the turntable sits above the bottom sheet
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(0, isPhone ? 0.75 : 1.05, 0);
+controls.enableDamping = true;
+controls.minDistance = 1.6; controls.maxDistance = 7;
+controls.maxPolarAngle = Math.PI * 0.49;
+controls.enablePan = false;
+
+const M = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.7, ...o });
+function add(geo, mat, x, y, z, parent = scene) {
+  const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z);
+  m.castShadow = m.receiveShadow = true; parent.add(m); return m;
+}
+
+// lights: warm afternoon sun + soft fill
+scene.add(new THREE.HemisphereLight('#fff1e0', '#8a6a55', 0.9));
+const sun = new THREE.DirectionalLight('#ffd9a8', 2.4);
+sun.position.set(-2, 5, -6); sun.castShadow = true;
+sun.shadow.mapSize.set(isPhone ? 1024 : 2048, isPhone ? 1024 : 2048);
+Object.assign(sun.shadow.camera, { left: -4, right: 4, top: 4, bottom: -4 });
+sun.shadow.bias = -0.0005;
+scene.add(sun);
+
+// ---------- LOFT ----------
+const wood = M('#b88a5e', { roughness: 0.6 });
+add(new THREE.BoxGeometry(14, 0.1, 14), M('#9c7350'), 0, -0.05, 0);                 // floor
+// planks
+const planks = new THREE.InstancedMesh(new THREE.BoxGeometry(0.02, 0.005, 14), M('#7d5a3d'), 28);
+for (let i = 0; i < 28; i++) planks.setMatrixAt(i, new THREE.Matrix4().makeTranslation(-7 + i * 0.5, 0.001, 0));
+planks.receiveShadow = true; scene.add(planks);
+const wallMat = M('#f3e6d8');
+add(new THREE.BoxGeometry(14, 6, 0.2), wallMat, 0, 3, -2.6).receiveShadow = true;   // back wall (window cut faked)
+add(new THREE.BoxGeometry(0.2, 6, 14), wallMat, -5, 3, 0);
+// exposed beams for the loft feel
+for (let x = -4; x <= 4; x += 2) add(new THREE.BoxGeometry(0.25, 0.3, 6), M('#6e4b33'), x, 5.6, 0.4);
+
+// window: glowing pane + frame
+const glow = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 2), new THREE.MeshBasicMaterial({ color: '#fff3d6' }));
+glow.position.set(-0.6, 2.9, -2.49); scene.add(glow);
+const frame = M('#fffaf3');
+[[-0.6, 3.92, 2.8, 0.1], [-0.6, 1.88, 2.8, 0.12], [-0.6, 2.9, 0.08, 2]].forEach(([x, y, w, h]) =>
+  add(new THREE.BoxGeometry(w, h, 0.12), frame, x, y, -2.45));
+[-1.95, 0.75].forEach(x => add(new THREE.BoxGeometry(0.1, 2.1, 0.12), frame, x, 2.9, -2.45));
+const winLight = new THREE.PointLight('#ffe2b8', 6, 8); winLight.position.set(-0.6, 2.8, -1.8); scene.add(winLight);
+
+// desk
+add(new THREE.BoxGeometry(3.2, 0.08, 1.4), wood, 0, 0.9, -0.3);
+[[-1.5, -0.9], [1.5, -0.9], [-1.5, 0.3], [1.5, 0.3]].forEach(([x, z]) =>
+  add(new THREE.BoxGeometry(0.07, 0.86, 0.07), wood, x, 0.43, z));
+
+// bookshelf with CDs
+const shelf = new THREE.Group(); shelf.position.set(2.2, 0, -2.2); scene.add(shelf);
+add(new THREE.BoxGeometry(1.2, 2.6, 0.4), M('#d8c2a8'), 0, 1.3, 0, shelf);
+const cds = new THREE.InstancedMesh(new THREE.BoxGeometry(0.05, 0.28, 0.25), M('#ffffff'), 48);
+for (let k = 0; k < 48; k++) {
+  const s = Math.floor(k / 16), i = k % 16;
+  cds.setMatrixAt(k, new THREE.Matrix4().makeTranslation(-0.45 + i * 0.06, 0.6 + s * 0.75, 0.08));
+  cds.setColorAt(k, new THREE.Color().setHSL(Math.random(), 0.25, 0.75 + Math.random() * 0.15));
+}
+cds.castShadow = cds.receiveShadow = true; shelf.add(cds);
+
+// plant + rug
+const pot = add(new THREE.CylinderGeometry(0.25, 0.2, 0.45, 20), M('#d9876a'), -3.4, 0.22, -1.6);
+for (let i = 0; i < 9; i++) {
+  const leaf = add(new THREE.SphereGeometry(0.22, 10, 8), M('#5f8f5a'), -3.4 + Math.sin(i) * 0.2, 0.65 + i * 0.09, -1.6 + Math.cos(i * 2) * 0.2);
+  leaf.scale.set(1, 0.6, 1);
+}
+add(new THREE.CylinderGeometry(2, 2, 0.02, 48), M('#e7c1c6'), 0, 0.01, 1.4);
+
+// candle with flickering light
+const jar = add(new THREE.CylinderGeometry(0.09, 0.09, 0.2, 24),
+  new THREE.MeshStandardMaterial({ color: '#ffe9c9', roughness: 0.2, transparent: true, opacity: 0.75 }), -0.95, 1.04, 0.15);
+const flame = new THREE.Mesh(new THREE.SphereGeometry(0.018, 10, 8), new THREE.MeshBasicMaterial({ color: '#ffc46b' }));
+flame.scale.y = 1.8; flame.position.set(-0.95, 1.17, 0.15); scene.add(flame);
+const candle = new THREE.PointLight('#ffa64d', 1.2, 2.5); candle.position.set(-0.95, 1.25, 0.15); scene.add(candle);
+
+// little disco ball on the windowsill
+const disco = add(new THREE.SphereGeometry(0.12, 16, 12), M('#ff4fa3', { metalness: 0.9, roughness: 0.25, flatShading: true }), 0.4, 1.06, -0.85);
+
+// ---------- TURNTABLE ----------
+const tt = new THREE.Group(); tt.position.set(0, 0.94, -0.15); scene.add(tt);
+add(new RoundedBoxGeometry(1.5, 0.16, 1.1, 4, 0.03), M('#f7f5f2', { roughness: 0.35 }), 0, 0.08, 0, tt);
+add(new THREE.CylinderGeometry(0.48, 0.48, 0.03, 64), M('#222', { roughness: 0.5 }), -0.15, 0.175, 0, tt);  // platter
+
+const platter = new THREE.Group(); platter.position.set(-0.15, 0.195, 0); tt.add(platter);
+const vinylMat = new THREE.MeshPhysicalMaterial({ color: SONGS[0].color, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.15 });
+const vinyl = add(new THREE.CylinderGeometry(0.46, 0.46, 0.012, 96), vinylMat, 0, 0, 0, platter);
+// grooves
+for (let r = 0.2; r < 0.45; r += 0.025) {
+  const g = new THREE.Mesh(new THREE.RingGeometry(r, r + 0.002, 96), new THREE.MeshBasicMaterial({ color: '#000', transparent: true, opacity: 0.08 }));
+  g.rotation.x = -Math.PI / 2; g.position.y = 0.0065; platter.add(g);
+}
+// label with song title
+const labelCanvas = document.createElement('canvas'); labelCanvas.width = labelCanvas.height = 256;
+const labelTex = new THREE.CanvasTexture(labelCanvas); labelTex.colorSpace = THREE.SRGBColorSpace;
+const label = new THREE.Mesh(new THREE.CircleGeometry(0.15, 48), new THREE.MeshStandardMaterial({ map: labelTex, roughness: 0.6 }));
+label.rotation.x = -Math.PI / 2; label.position.y = 0.0068; platter.add(label);
+add(new THREE.CylinderGeometry(0.008, 0.008, 0.04, 12), M('#ccc', { metalness: 1, roughness: 0.2 }), 0, 0.02, 0, platter);
+function drawLabel(song) {
+  const c = labelCanvas.getContext('2d');
+  c.fillStyle = '#1d1a1b'; c.fillRect(0, 0, 256, 256);
+  c.fillStyle = song.color; c.textAlign = 'center';
+  c.font = '700 44px Caveat, cursive'; c.fillText(song.title, 128, 110);
+  c.fillStyle = '#ddd'; c.font = '600 20px Quicksand, sans-serif'; c.fillText(song.artist, 128, 160);
+  labelTex.needsUpdate = true;
+}
+
+// tonearm (pivot rotates on Y to swing onto the record)
+const armPivot = new THREE.Group(); armPivot.position.set(0.5, 0.17, -0.35); tt.add(armPivot);
+add(new THREE.CylinderGeometry(0.06, 0.07, 0.06, 24), M('#1c1c1c'), 0, 0.03, 0, armPivot);
+const armRod = add(new THREE.CylinderGeometry(0.008, 0.008, 0.62, 12), M('#151515', { metalness: 0.6, roughness: 0.3 }), 0, 0.09, 0.31, armPivot);
+armRod.rotation.x = Math.PI / 2;
+add(new THREE.BoxGeometry(0.035, 0.03, 0.07), M('#111'), 0, 0.08, 0.63, armPivot);                 // headshell
+add(new THREE.CylinderGeometry(0.035, 0.035, 0.08, 16), M('#222'), 0, 0.09, -0.06, armPivot).rotation.x = Math.PI / 2; // counterweight
+const ARM_REST = 0.15, ARM_PLAY = 0.55;
+armPivot.rotation.y = ARM_REST;
+
+// knob + feet
+add(new THREE.CylinderGeometry(0.05, 0.05, 0.04, 24), M('#111'), 0.55, 0.18, 0.4, tt);
+
+// acrylic dust cover, propped open
+const lidPivot = new THREE.Group(); lidPivot.position.set(0, 0.16, -0.55); lidPivot.rotation.x = -1.25; tt.add(lidPivot);
+const lid = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.12, 1.1),
+  new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.18, depthWrite: false }));
+lid.position.set(0, 0.06, 0.55); lidPivot.add(lid);
+
+// album sleeve leaning beside it
+const sleeveCanvas = document.createElement('canvas'); sleeveCanvas.width = sleeveCanvas.height = 512;
+const sleeveTex = new THREE.CanvasTexture(sleeveCanvas); sleeveTex.colorSpace = THREE.SRGBColorSpace;
+const sleeve = add(new THREE.BoxGeometry(0.9, 0.9, 0.02), [M('#ddd'), M('#ddd'), M('#ddd'), M('#ddd'), new THREE.MeshStandardMaterial({ map: sleeveTex }), M('#ddd')], 1.15, 1.38, -0.75);
+sleeve.rotation.set(-0.12, -0.35, 0);
+function drawSleeve(song) {
+  const c = sleeveCanvas.getContext('2d');
+  const g = c.createLinearGradient(0, 0, 512, 512);
+  g.addColorStop(0, song.color); g.addColorStop(1, '#fff4ef');
+  c.fillStyle = g; c.fillRect(0, 0, 512, 512);
+  c.fillStyle = 'rgba(255,255,255,.5)';
+  for (let i = 0; i < 40; i++) { c.beginPath(); c.arc(Math.random() * 512, Math.random() * 512, Math.random() * 6, 0, 7); c.fill(); }
+  c.fillStyle = '#3b2b30'; c.textAlign = 'center';
+  c.font = '700 74px Caveat, cursive'; c.fillText(song.title, 256, 280);
+  c.font = '600 26px Quicksand, sans-serif'; c.fillText(song.artist.toUpperCase(), 256, 330);
+  c.font = '48px serif'; c.fillText('♡', 256, 410);
+  sleeveTex.needsUpdate = true;
+}
+
+function photoTexture(src, max = 1024) {
+  const tex = new THREE.Texture(); tex.colorSpace = THREE.SRGBColorSpace;
+  const img = new Image();
+  img.onload = () => {
+    const k = Math.min(1, max / Math.max(img.width, img.height));
+    const c = document.createElement('canvas');
+    c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    tex.image = c; tex.needsUpdate = true;
+  };
+  img.src = src;
+  return tex;
+}
+
+// mini photo album of us, open on the left side of the desk
+const album = new THREE.Group(); album.position.set(-1.15, 0.94, -0.45); album.rotation.y = 0.35; scene.add(album);
+const coverMat = M('#c45d82', { roughness: 0.8 }), pageMat = M('#fffaf2', { roughness: 0.9 });
+[-1, 1].forEach(side => {
+  const half = new THREE.Group(); half.rotation.z = side * -0.12; album.add(half);   // pages tilt up like an open book
+  add(new THREE.BoxGeometry(0.4, 0.015, 0.5), coverMat, side * 0.205, 0.008, 0, half);
+  add(new THREE.BoxGeometry(0.38, 0.03, 0.48), pageMat, side * 0.2, 0.03, 0, half);
+  if (side === 1) {
+    // the photo, with a white polaroid border
+    add(new THREE.BoxGeometry(0.33, 0.004, 0.3), M('#ffffff'), 0.2, 0.047, -0.02, half);
+    const tex = photoTexture(window.US_PHOTO, 512);
+    const photo = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.238), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.5 }));
+    photo.rotation.x = -Math.PI / 2; photo.position.set(0.2, 0.05, -0.04); half.add(photo);
+  } else {
+    // handwritten note page
+    const c = document.createElement('canvas'); c.width = 256; c.height = 320;
+    const nt = new THREE.CanvasTexture(c); nt.colorSpace = THREE.SRGBColorSpace;
+    const drawNote = () => { const x = c.getContext('2d');
+      x.fillStyle = '#fffaf2'; x.fillRect(0, 0, 256, 320); x.fillStyle = '#c45d82'; x.textAlign = 'center';
+      x.font = '700 56px Caveat, cursive'; x.fillText('us ♡', 128, 140);
+      x.font = '500 30px Caveat, cursive'; x.fillStyle = '#8a6f76'; x.fillText('+ the babies', 128, 200);
+      nt.needsUpdate = true; };
+    drawNote(); document.fonts.ready.then(drawNote);
+    const note = new THREE.Mesh(new THREE.PlaneGeometry(0.36, 0.45), new THREE.MeshStandardMaterial({ map: nt, roughness: 0.9 }));
+    note.rotation.x = -Math.PI / 2; note.position.set(-0.2, 0.046, 0); half.add(note);
+  }
+});
+
+// framed studio portrait on the back wall, left of the window
+const portrait = new THREE.Group(); portrait.position.set(-3.0, 3.1, -2.47); scene.add(portrait);
+const PW = 1.0, PH = PW * 2049 / 1464;
+add(new THREE.BoxGeometry(PW + 0.36, PH + 0.36, 0.06), M('#6e4b33', { roughness: 0.5 }), 0, 0, 0, portrait);  // wood frame
+add(new THREE.BoxGeometry(PW + 0.22, PH + 0.22, 0.065), M('#fffaf3'), 0, 0, 0.005, portrait);                // white mat
+{
+  const tex = photoTexture(window.STUDIO_PHOTO, isPhone ? 768 : 1024);
+  const pic = new THREE.Mesh(new THREE.PlaneGeometry(PW, PH), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.4 }));
+  pic.position.z = 0.04; portrait.add(pic);
+}
+const picLight = new THREE.SpotLight('#ffe7c4', 6, 4, 0.6, 0.6);
+picLight.position.set(-3.0, 5.0, -1.4); picLight.target = portrait; scene.add(picLight);
+
+// floating music notes while playing
+const notes = [];
+const noteTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64;
+  const x = c.getContext('2d'); x.fillStyle = '#fff'; x.font = '52px serif'; x.textAlign = 'center'; x.fillText('♪', 32, 50);
+  const t = new THREE.CanvasTexture(c); return t; })();
+function spawnNote() {
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: noteTex, color: SONGS[current].color, transparent: true, depthWrite: false }));
+  s.scale.setScalar(0.12); s.position.set(-0.15 + (Math.random() - .5) * 0.6, 1.2, -0.15 + (Math.random() - .5) * 0.4);
+  s.userData = { life: 0, drift: (Math.random() - .5) * 0.3 }; scene.add(s); notes.push(s);
+}
+
+// dust motes in the sunbeam
+const dustGeo = new THREE.BufferGeometry(); const dp = [];
+for (let i = 0; i < 300; i++) dp.push((Math.random() - .5) * 4, Math.random() * 4, (Math.random() - .5) * 4 - 0.5);
+dustGeo.setAttribute('position', new THREE.Float32BufferAttribute(dp, 3));
+const dust = new THREE.Points(dustGeo, new THREE.PointsMaterial({ color: '#fff3d6', size: 0.015, transparent: true, opacity: 0.7 }));
+scene.add(dust);
+
+// ---------- PLAYER ----------
+const audio = document.getElementById('audio');
+const list = document.getElementById('list');
+const playBtn = document.getElementById('play');
+const lyric = document.getElementById('lyric');
+let current = 0, playing = false, swapT = 1, pendingSong = null;
+
+const fmt = t => isFinite(t) ? `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}` : '0:00';
+const panel = document.getElementById('panel');
+const toggleList = document.getElementById('toggleList');
+toggleList.onclick = () => { panel.classList.toggle('open'); toggleList.textContent = panel.classList.contains('open') ? 'close ▾' : 'songs ▴'; };
+
+SONGS.forEach((s, i) => {
+  const li = document.createElement('li');
+  li.innerHTML = `<span class="dot" style="background:${s.color}"></span><span class="meta"><b>${s.title}</b><span>${s.artist}</span></span><span class="eq"><i></i><i></i><i></i></span>`;
+  li.onclick = () => choose(i);
+  list.appendChild(li);
+  // check which mp3s actually exist so next/shuffle never land on a missing one
+  s.ok = null;
+  const probe = new Audio(); probe.preload = 'metadata';
+  const done = () => { probe.onloadedmetadata = probe.onerror = null; probe.removeAttribute('src'); probe.load(); };
+  probe.onloadedmetadata = () => { s.ok = true; done(); };
+  probe.onerror = () => { s.ok = false; li.classList.add('missing'); done(); };
+  probe.src = s.file;
+});
+const playable = () => SONGS.map((s, i) => i).filter(i => SONGS[i].ok !== false);
+
+function showSong(i) {
+  const s = SONGS[i];
+  vinylMat.color.set(s.color); drawLabel(s); drawSleeve(s);
+  document.getElementById('nowTitle').textContent = s.title;
+  document.getElementById('nowArtist').textContent = s.artist;
+  lyric.style.opacity = 0;
+  setTimeout(() => { lyric.textContent = s.line; lyric.style.opacity = playing ? 1 : 0; }, 500);
+}
+
+// Phones only allow audio to start inside the tap itself, so the song is loaded and played
+// right away; the record lift/swap animation runs alongside it purely for looks.
+function choose(i) {
+  if (SONGS[i].ok === false) { lyric.textContent = `add ${SONGS[i].file} ♡`; lyric.style.opacity = 1; return; }
+  if (i === current && audio.src) return togglePlay(true);
+  current = i;
+  [...list.children].forEach((li, j) => li.classList.toggle('active', j === i));
+  audio.src = SONGS[i].file;
+  audio.play().catch(() => {});
+  pendingSong = { i }; swapT = 0;
+  updateMediaSession();
+}
+
+function togglePlay(force) {
+  const want = force ?? audio.paused;
+  if (want) audio.play().catch(() => {}); else audio.pause();
+}
+// UI follows the real audio state (also covers lock-screen / headphone controls)
+audio.onplay = () => { playing = true; updateBtn(); lyric.style.opacity = 1; };
+audio.onpause = () => { playing = false; updateBtn(); lyric.style.opacity = 0; };
+const updateBtn = () => { playBtn.textContent = playing ? '❚❚' : '▶'; document.body.classList.toggle('playing', playing); };
+
+playBtn.onclick = () => audio.src ? togglePlay() : (audio.src = SONGS[current].file, togglePlay(true), updateMediaSession());
+
+// shuffle: next picks a random different song; previous walks back through what was played
+let shuffle = false; const history = [];
+const shuffleBtn = document.getElementById('shuffle');
+shuffleBtn.onclick = () => { shuffle = !shuffle; shuffleBtn.classList.toggle('on', shuffle); };
+function nextSong() {
+  const ok = playable(); if (!ok.length) return;
+  history.push(current);
+  if (shuffle && ok.length > 1) {
+    const others = ok.filter(i => i !== current);
+    return choose(others[Math.floor(Math.random() * others.length)]);
+  }
+  choose(ok.find(i => i > current) ?? ok[0]);
+}
+function prevSong() {
+  if (audio.currentTime > 3) { audio.currentTime = 0; return; }   // like most players: first tap restarts
+  if (shuffle && history.length) return choose(history.pop());
+  const ok = playable(); if (!ok.length) return;
+  choose([...ok].reverse().find(i => i < current) ?? ok[ok.length - 1]);
+}
+document.getElementById('next').onclick = nextSong;
+document.getElementById('prev').onclick = prevSong;
+document.getElementById('vol').oninput = e => audio.volume = e.target.value;
+audio.volume = 0.8;
+audio.onended = nextSong;
+
+// progress bar: tap or drag to seek (pointer events cover mouse + touch)
+const fill = document.getElementById('fill'), bar = document.getElementById('bar');
+let seeking = false;
+audio.ontimeupdate = () => {
+  if (!seeking) fill.style.width = (audio.currentTime / audio.duration * 100 || 0) + '%';
+  document.getElementById('tCur').textContent = fmt(audio.currentTime);
+};
+audio.ondurationchange = () => document.getElementById('tDur').textContent = fmt(audio.duration);
+const seekTo = e => {
+  const r = bar.getBoundingClientRect(), f = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
+  fill.style.width = f * 100 + '%'; return f;
+};
+bar.onpointerdown = e => { seeking = true; bar.setPointerCapture(e.pointerId); seekTo(e); };
+bar.onpointermove = e => { if (seeking) seekTo(e); };
+bar.onpointerup = e => { if (seeking && audio.duration) audio.currentTime = seekTo(e) * audio.duration; seeking = false; };
+
+addEventListener('keydown', e => { if (e.code === 'Space') { e.preventDefault(); togglePlay(); } });
+
+// lock screen / notification controls on phones
+function updateMediaSession() {
+  if (!('mediaSession' in navigator)) return;
+  const s = SONGS[current];
+  navigator.mediaSession.metadata = new MediaMetadata({ title: s.title, artist: s.artist, album: 'for you ♡' });
+}
+if ('mediaSession' in navigator) {
+  navigator.mediaSession.setActionHandler('play', () => togglePlay(true));
+  navigator.mediaSession.setActionHandler('pause', () => togglePlay(false));
+  navigator.mediaSession.setActionHandler('nexttrack', nextSong);
+  navigator.mediaSession.setActionHandler('previoustrack', prevSong);
+}
+
+list.children[0].classList.add('active');
+showSong(0);
+document.fonts.ready.then(() => showSong(current));
+
+// ---------- LOOP ----------
+const clock = new THREE.Clock();
+let spin = 0, noteTimer = 0, skip = false;
+function animate() {
+  requestAnimationFrame(animate);
+  if (isPhone && (skip = !skip)) return;
+  if (document.hidden) return;
+  const dt = Math.min(clock.getDelta(), 0.08), t = clock.elapsedTime;
+
+  // platter speeds up / slows down smoothly (33⅓ rpm ≈ 3.5 rad/s)
+  spin += ((playing ? 3.5 : 0) - spin) * dt * 2;
+  platter.rotation.y -= spin * dt;
+
+  // tonearm swings onto the record when playing
+  const armTarget = playing ? ARM_PLAY + (audio.duration ? audio.currentTime / audio.duration * 0.15 : 0) : ARM_REST;
+  armPivot.rotation.y += (armTarget - armPivot.rotation.y) * dt * 3;
+  armPivot.rotation.z = playing ? 0 : -0.05;
+
+  // record swap: lift up, spin, swap color, drop down
+  if (swapT < 1) {
+    swapT += dt * 1.4;
+    platter.position.y = 0.195 + Math.sin(Math.min(swapT, 1) * Math.PI) * 0.35;
+    platter.rotation.z = Math.sin(Math.min(swapT, 1) * Math.PI) * 0.4;
+    if (pendingSong && swapT >= 0.5) { showSong(pendingSong.i); pendingSong = null; }
+    if (swapT >= 1) { platter.position.y = 0.195; platter.rotation.z = 0; }
+  }
+
+  // notes
+  if (playing && (noteTimer += dt) > 0.6) { noteTimer = 0; spawnNote(); }
+  for (let i = notes.length - 1; i >= 0; i--) {
+    const n = notes[i]; n.userData.life += dt;
+    n.position.y += dt * 0.25; n.position.x += Math.sin(t * 2 + i) * dt * 0.1 + n.userData.drift * dt;
+    n.material.opacity = 1 - n.userData.life / 3;
+    if (n.userData.life > 3) { scene.remove(n); n.material.dispose(); notes.splice(i, 1); }
+  }
+
+  candle.intensity = 1.1 + Math.sin(t * 13) * 0.15 + Math.random() * 0.15;
+  flame.scale.x = 1 + Math.sin(t * 17) * 0.15;
+  disco.rotation.y += dt * 0.5;
+  dust.rotation.y += dt * 0.02; dust.position.y = Math.sin(t * 0.3) * 0.05;
+
+  controls.update();
+  renderer.render(scene, camera);
+}
+animate();
+
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+</script>
+</body>
+</html>
