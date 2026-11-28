@@ -223,9 +223,10 @@ const controls = new OrbitControls(camera, renderer.domElement);
 controls.target.set(0, isPhone ? 0.75 : 1.05, 0);
 controls.enableDamping = true;
 // keep the camera inside the room, looking at the desk from the front (no going behind the walls)
-controls.minDistance = 1.6; controls.maxDistance = isPhone ? 5 : 4.5;
-controls.minPolarAngle = 0.45; controls.maxPolarAngle = 1.4;            // no straight-down or under-floor views
-controls.minAzimuthAngle = -0.9; controls.maxAzimuthAngle = 0.9;        // about 50° each way, not a full 360
+controls.minDistance = 1.4; controls.maxDistance = isPhone ? 6.5 : 6;
+controls.rotateSpeed = isPhone ? 1.4 : 1;                                 // quicker turning with a thumb
+controls.minPolarAngle = 0.25; controls.maxPolarAngle = 1.5;            // almost top-down to eye level, never under the floor
+controls.minAzimuthAngle = -1.5; controls.maxAzimuthAngle = 1.5;        // about 85° each way: wide, but not a full 360
 controls.enablePan = false;
 
 const M = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.7, ...o });
