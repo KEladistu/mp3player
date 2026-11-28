@@ -65,8 +65,8 @@
   }
   #controls button:active { transform: scale(.9); }
   #controls button#play { width: 64px; height: 64px; background: var(--pink); color: #fff; font-size: 24px; }
-  #controls button#shuffle { opacity: .45; font-size: 16px; }
-  #controls button#shuffle.on { opacity: 1; background: var(--pink); color: #fff; }
+  #controls button#shuffle, #controls button#repeat { opacity: .45; font-size: 16px; }
+  #controls button#shuffle.on, #controls button#repeat.on { opacity: 1; background: var(--pink); color: #fff; }
   #vol { width: 100%; accent-color: var(--pink); }
   #hint { font-size: 11px; color: #9a7f86; text-align: center; }
   @media (hover: hover) {
@@ -145,6 +145,7 @@
     <button id="prev" title="Previous">⏮</button>
     <button id="play" title="Play / Pause">▶</button>
     <button id="next" title="Next">⏭</button>
+    <button id="repeat" title="Repeat song">🔂</button>
   </div>
   <input id="vol" type="range" min="0" max="1" step="0.01" value="0.8">
   <div id="hint">drag to look around</div>
@@ -537,6 +538,9 @@ playBtn.onclick = () => audio.src ? togglePlay() : (audio.src = SONGS[current].f
 let shuffle = false; const history = [];
 const shuffleBtn = document.getElementById('shuffle');
 shuffleBtn.onclick = () => { shuffle = !shuffle; shuffleBtn.classList.toggle('on', shuffle); };
+// repeat: loop the current song instead of moving on when it ends
+const repeatBtn = document.getElementById('repeat');
+repeatBtn.onclick = () => { audio.loop = !audio.loop; repeatBtn.classList.toggle('on', audio.loop); };
 function nextSong() {
   const ok = playable(); if (!ok.length) return;
   history.push(current);
